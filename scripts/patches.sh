@@ -43,32 +43,45 @@ susfs_branch_for() {
 susfs_apply() {
 	local repo=${SUSFS_REPO:-https://gitlab.com/simonpunk/susfs4ksu.git}
 	local branch=${SUSFS_BRANCH:-auto}
+	local bundled=${SUSFS_BUNDLED_PATCH:-false}
 	local kver
 	kver=$(kernel_version "$KERNEL_DIR") || die "cannot read kernel version from ${KERNEL_DIR}/Makefile"
 
 	group "Applying SUSFS"
 
-	if [ "$branch" = "auto" ]; then
-		branch=$(susfs_branch_for "$kver")
-		[ -n "$branch" ] || die "no susfs4ksu branch is known for kernel ${kver}; set SUSFS_BRANCH explicitly.
-       Available: $(git ls-remote --heads "$repo" | awk '{print $2}' | sed 's@refs/heads/@@' | tr '\n' ' ')"
-		info "kernel ${kver} -> susfs branch '${branch}'"
-	fi
-
-	ref_exists "$repo" "$branch" \
-		|| die "susfs4ksu has no branch '${branch}'.
-       Available: $(git ls-remote --heads "$repo" | awk '{print $2}' | sed 's@refs/heads/@@' | tr '\n' ' ')"
-
 	local susfs_dir="${WORKSPACE}/susfs4ksu"
-	git_clone_ref "$repo" "$branch" "$susfs_dir"
+	local kp=""
 
-	local kp="${susfs_dir}/kernel_patches"
-	[ -d "$kp" ] || die "unexpected susfs4ksu layout: ${kp} missing"
+	if is_true "$bundled"; then
+		# The bundled patch carries the SUSFS sources and kernel hooks itself
+		# (e.g. JackA1ltman's Redmi 8/8A v2.4.0 backport), so do not clone
+		# susfs4ksu or overwrite its files with the older upstream branch.
+		branch=bundled
+		info "using bundled SUSFS sources/patch; skipping ${repo}"
+		[ -n "${SUSFS_KERNEL_PATCH:-}" ] \
+			|| die "SUSFS_BUNDLED_PATCH=true requires SUSFS_KERNEL_PATCH"
+	else
+		if [ "$branch" = "auto" ]; then
+			branch=$(susfs_branch_for "$kver")
+			[ -n "$branch" ] || die "no susfs4ksu branch is known for kernel ${kver}; set SUSFS_BRANCH explicitly.
+       Available: $(git ls-remote --heads "$repo" | awk '{print $2}' | sed 's@refs/heads/@@' | tr '\n' ' ')"
+			info "kernel ${kver} -> susfs branch '${branch}'"
+		fi
 
-	# 1. Drop in the SUSFS sources. The non-GKI branches carry sus_su.c too.
-	info "copying SUSFS sources into the kernel tree"
-	cp -v "${kp}/fs/"*.c              "${KERNEL_DIR}/fs/"            2>/dev/null || true
-	cp -v "${kp}/include/linux/"*.h   "${KERNEL_DIR}/include/linux/" 2>/dev/null || true
+		ref_exists "$repo" "$branch" \
+			|| die "susfs4ksu has no branch '${branch}'.
+       Available: $(git ls-remote --heads "$repo" | awk '{print $2}' | sed 's@refs/heads/@@' | tr '\n' ' ')"
+
+		git_clone_ref "$repo" "$branch" "$susfs_dir"
+
+		kp="${susfs_dir}/kernel_patches"
+		[ -d "$kp" ] || die "unexpected susfs4ksu layout: ${kp} missing"
+
+		# 1. Drop in the SUSFS sources. The non-GKI branches carry sus_su.c too.
+		info "copying SUSFS sources into the kernel tree"
+		cp -v "${kp}/fs/"*.c              "${KERNEL_DIR}/fs/"            2>/dev/null || true
+		cp -v "${kp}/include/linux/"*.h   "${KERNEL_DIR}/include/linux/" 2>/dev/null || true
+	fi
 
 	# 2. Patch the kernel itself. A patch bundled in this repo overrides the
 	#    one from susfs4ksu (for trees whose upstream non-GKI patch doesn't fit).
@@ -95,11 +108,27 @@ susfs_apply() {
        This usually means SUSFS_BRANCH does not match your kernel. Detected
        kernel ${kver}, used branch '${branch}'."
 
+	# 2b. Optional inline-hook generator used by the non-GKI v2.4.x backport
+	#     (JackA1ltman's Redmi 8/8A stack) after the kernel patch.
+	if [ -n "${SUSFS_INLINE_HOOK_SCRIPT:-}" ]; then
+		local hook_script="${SUSFS_INLINE_HOOK_SCRIPT}"
+		case "$hook_script" in
+			/*) ;;
+			*) hook_script="${REPO_ROOT}/${hook_script}" ;;
+		esac
+		[ -f "$hook_script" ] || die "SUSFS_INLINE_HOOK_SCRIPT not found: ${SUSFS_INLINE_HOOK_SCRIPT}"
+		info "running SUSFS inline hook script: ${SUSFS_INLINE_HOOK_SCRIPT}"
+		( cd "$KERNEL_DIR" && bash "$hook_script" ) \
+			|| die "SUSFS inline hook script failed: ${SUSFS_INLINE_HOOK_SCRIPT}"
+		ok "SUSFS inline hooks applied"
+	fi
+
 	# 3. Patch the KernelSU side -- but only when the variant does not already
 	#    ship SUSFS support. SukiSU-Nova's 'builtin' branch, for instance,
 	#    declares CONFIG_KSU_SUSFS itself; applying the patch on top conflicts.
 	local ksu_dir="${KERNEL_DIR}/${KSU_DIR:-KernelSU}"
-	local ksu_patch="${kp}/KernelSU/10_enable_susfs_for_ksu.patch"
+	local ksu_patch=""
+	[ -n "$kp" ] && ksu_patch="${kp}/KernelSU/10_enable_susfs_for_ksu.patch"
 
 	if susfs_is_bundled; then
 		info "${KSU_NAME:-the selected variant} already bundles SUSFS at ref '${KSU_REF_RESOLVED:-}'; skipping 10_enable_susfs_for_ksu.patch"
@@ -378,24 +407,6 @@ hooks_patch_apply() {
 	kver=$(kernel_version "$KERNEL_DIR") || return 0
 
 	group "Applying manual syscall hooks (kernel ${kver})"
-
-	if [ -n "${KSU_MANUAL_HOOK_PATCH:-}" ]; then
-		local mpatch=${KSU_MANUAL_HOOK_PATCH}
-		case "$mpatch" in
-			/*) ;;
-			*) mpatch="${REPO_ROOT}/${mpatch}" ;;
-		esac
-		[ -f "$mpatch" ] || die "KSU_MANUAL_HOOK_PATCH not found: ${KSU_MANUAL_HOOK_PATCH}"
-		info "using bundled manual hook patch: ${KSU_MANUAL_HOOK_PATCH}"
-		( cd "$KERNEL_DIR" && apply_patch "$mpatch" 1 ) \
-			|| die "manual hook patch failed to apply"
-		if ! grep -rqE 'ksu_handle_' "${KERNEL_DIR}/fs/" 2>/dev/null; then
-			die "manual hook patch completed but no ksu_handle_* calls were found under fs/."
-		fi
-		ok "manual syscall hooks verified in fs/"
-		endgroup
-		return 0
-	fi
 
 	local patched=false
 
