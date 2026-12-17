@@ -70,14 +70,25 @@ susfs_apply() {
 	cp -v "${kp}/fs/"*.c              "${KERNEL_DIR}/fs/"            2>/dev/null || true
 	cp -v "${kp}/include/linux/"*.h   "${KERNEL_DIR}/include/linux/" 2>/dev/null || true
 
-	# 2. Patch the kernel itself.
-	local kernel_patch="${kp}/50_add_susfs_in_${branch}.patch"
-	[ -f "$kernel_patch" ] || {
-		# Fall back to whatever 50_* patch the branch actually ships.
-		kernel_patch=$(find "$kp" -maxdepth 1 -name '50_add_susfs_in_*.patch' | head -n1)
-	}
-	[ -n "$kernel_patch" ] && [ -f "$kernel_patch" ] \
-		|| die "no 50_add_susfs_in_*.patch found in ${kp}"
+	# 2. Patch the kernel itself. A patch bundled in this repo overrides the
+	#    one from susfs4ksu (for trees whose upstream non-GKI patch doesn't fit).
+	local kernel_patch=""
+	if [ -n "${SUSFS_KERNEL_PATCH:-}" ]; then
+		case "${SUSFS_KERNEL_PATCH}" in
+			/*) kernel_patch=${SUSFS_KERNEL_PATCH} ;;
+			*)  kernel_patch="${REPO_ROOT}/${SUSFS_KERNEL_PATCH}" ;;
+		esac
+		[ -f "$kernel_patch" ] || die "SUSFS_KERNEL_PATCH not found: ${SUSFS_KERNEL_PATCH}"
+		info "using bundled SUSFS kernel patch: ${SUSFS_KERNEL_PATCH}"
+	else
+		kernel_patch="${kp}/50_add_susfs_in_${branch}.patch"
+		[ -f "$kernel_patch" ] || {
+			# Fall back to whatever 50_* patch the branch actually ships.
+			kernel_patch=$(find "$kp" -maxdepth 1 -name '50_add_susfs_in_*.patch' | head -n1)
+		}
+		[ -n "$kernel_patch" ] && [ -f "$kernel_patch" ] \
+			|| die "no 50_add_susfs_in_*.patch found in ${kp}"
+	fi
 
 	( cd "$KERNEL_DIR" && apply_patch "$kernel_patch" 1 ) \
 		|| die "the SUSFS kernel patch did not apply cleanly.
@@ -367,6 +378,24 @@ hooks_patch_apply() {
 	kver=$(kernel_version "$KERNEL_DIR") || return 0
 
 	group "Applying manual syscall hooks (kernel ${kver})"
+
+	if [ -n "${KSU_MANUAL_HOOK_PATCH:-}" ]; then
+		local mpatch=${KSU_MANUAL_HOOK_PATCH}
+		case "$mpatch" in
+			/*) ;;
+			*) mpatch="${REPO_ROOT}/${mpatch}" ;;
+		esac
+		[ -f "$mpatch" ] || die "KSU_MANUAL_HOOK_PATCH not found: ${KSU_MANUAL_HOOK_PATCH}"
+		info "using bundled manual hook patch: ${KSU_MANUAL_HOOK_PATCH}"
+		( cd "$KERNEL_DIR" && apply_patch "$mpatch" 1 ) \
+			|| die "manual hook patch failed to apply"
+		if ! grep -rqE 'ksu_handle_' "${KERNEL_DIR}/fs/" 2>/dev/null; then
+			die "manual hook patch completed but no ksu_handle_* calls were found under fs/."
+		fi
+		ok "manual syscall hooks verified in fs/"
+		endgroup
+		return 0
+	fi
 
 	local patched=false
 

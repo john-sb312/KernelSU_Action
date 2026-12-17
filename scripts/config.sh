@@ -56,11 +56,13 @@ declare -A DEFAULTS=(
 	[KSU_CUSTOM_REPO]=""
 	[KSU_CUSTOM_SETUP_REF]="main"
 	[KSU_CUSTOM_DIR]="KernelSU"
+	[KSU_MANUAL_HOOK_PATCH]=""
 
 	# Patches & Security
 	[ENABLE_SUSFS]="false"
 	[SUSFS_REPO]="https://gitlab.com/simonpunk/susfs4ksu.git"
 	[SUSFS_BRANCH]="auto"
+	[SUSFS_KERNEL_PATCH]=""
 	[SUSFS_DISABLE_LOG]="false"
 	[ENABLE_PATH_UMOUNT]="false"
 	[ENABLE_HIDE_STUFF]="false"
