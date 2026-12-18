@@ -66,6 +66,7 @@ declare -A DEFAULTS=(
 	[SUSFS_INLINE_HOOK_SCRIPT]=""
 	[SUSFS_DISABLE_LOG]="false"
 	[ENABLE_PATH_UMOUNT]="false"
+	[NOMOUNT_PATCH]=""
 	[ENABLE_HIDE_STUFF]="false"
 	[ENABLE_KPM]="false"
 	[ENABLE_BBG]="false"

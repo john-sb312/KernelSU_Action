@@ -264,6 +264,30 @@ PY
 	debug "SUSFS symbols: $(printf '%s' "$syms" | tr '\n' ' ')"
 }
 
+# ================================================================== NoMount
+#
+# Optional vendored NoMount kernel patch. It adds a self-contained fs/nomount
+# subsystem (no source hooks in other VFS files) and is applied after SUSFS so
+# the fs/Makefile hunk matches the SUSFS-patched tree.
+
+nomount_apply() {
+	local patch=${NOMOUNT_PATCH:-}
+	[ -n "$patch" ] || return 0
+	case "$patch" in
+		/*) ;;
+		*) patch="${REPO_ROOT}/${patch}" ;;
+	esac
+	[ -f "$patch" ] || die "NOMOUNT_PATCH not found: ${NOMOUNT_PATCH}"
+	group "Applying NoMount"
+	info "using bundled NoMount kernel patch: ${NOMOUNT_PATCH}"
+	( cd "$KERNEL_DIR" && apply_patch "$patch" 1 ) \
+		|| die "NoMount kernel patch failed to apply: ${NOMOUNT_PATCH}"
+	[ -f "${KERNEL_DIR}/fs/nomount/nomount.c" ] \
+		|| die "NoMount patch applied but fs/nomount/nomount.c is missing"
+	ok "NoMount integrated into fs/nomount"
+	endgroup
+}
+
 # =============================================================== path_umount
 
 # path_umount() landed upstream in Linux 5.9. KernelSU uses it to unmount its
@@ -840,6 +864,7 @@ if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
 			fi
 
 			if is_true "${ENABLE_SUSFS:-false}";      then susfs_apply;      fi
+			if [ -n "${NOMOUNT_PATCH:-}" ];           then nomount_apply;    fi
 			if is_true "${ENABLE_HIDE_STUFF:-false}"; then hide_stuff_apply; fi
 			if is_true "${ENABLE_BBG:-false}";        then bbg_apply;        fi
 			if { is_true "${ENABLE_LXC:-false}" || is_true "${ENABLE_DOCKER:-false}"; } &&
