@@ -66,9 +66,9 @@ on:
         type: choice
         options: [config, "true", "false"]
       publish_release:
-        description: "Publish the build as a GitHub Release"
+        description: "Publish the build as a GitHub Release (default: true)"
         required: false
-        default: false
+        default: true
         type: boolean
 
   workflow_call:
@@ -89,7 +89,7 @@ on:
       custom_patch_dir:     { required: false, default: "",           type: string }
       dry_run:              { required: false, default: "config",     type: string }
       enable_notifications: { required: false, default: "config",     type: string }
-      publish_release:      { required: false, default: false,        type: boolean }
+      publish_release:      { required: false, default: true,         type: boolean }
     secrets:
       TG_BOT_TOKEN:        { required: false }
       TG_CHAT_ID:          { required: false }
@@ -306,7 +306,8 @@ jobs:
         run: bash scripts/notify.sh
 
   # Publishing is a separate job so the build itself runs with a read-only
-  # token; only this job gets contents:write, and only when asked for.
+  # token; only this job gets contents:write. Releases are published by
+  # default; set publish_release=false to only keep the workflow artifacts.
   release:
     name: Publish release
     needs: build
