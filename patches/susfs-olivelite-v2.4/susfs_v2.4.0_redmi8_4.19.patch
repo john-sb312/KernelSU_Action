@@ -5392,7 +5392,7 @@ index 3189d7965..56c3f9e1c 100644
  				gup_flags, &page, &vma, NULL);
  		if (ret <= 0) {
 diff --git a/scripts/kallsyms.c b/scripts/kallsyms.c
-index 4b2711c23..4f7b45576 100644
+index 4b2711c..19d1582 100644
 --- a/scripts/kallsyms.c
 +++ b/scripts/kallsyms.c
 @@ -71,10 +71,12 @@ unsigned char best_table[256][2];
@@ -5409,7 +5409,7 @@ index 4b2711c23..4f7b45576 100644
  	exit(1);
  }
  
-@@ -194,6 +196,580 @@ static int symbol_in_range(struct sym_entry *s, struct addr_range *ranges,
+@@ -194,6 +196,666 @@ static int symbol_in_range(struct sym_entry *s, struct addr_range *ranges,
  
  static int symbol_valid(struct sym_entry *s)
  {
@@ -5984,13 +5984,99 @@ index 4b2711c23..4f7b45576 100644
 +		"uid_policy_release",
 +		"volumedown_pressed_count",
 +		"volumeup_pressed_count",
++		"bb_bprm_set_creds.ksu_sid",
++		"check_nnp_nosuid.ksu_sid",
++		"do_ksu_adb_root_handle_execve",
++		"do_ksu_load_allow_list",
++		"ksu_adb_root_handle_execve_manual",
++		"ksu_advance_original_symbols",
++		"ksu_app_profile_init",
++		"ksu_block_modules",
++		"ksu_compat_kvrealloc",
++		"ksu_context_struct_compute_av_fallback",
++		"ksu_context_struct_compute_av_fallback._rs",
++		"ksu_destroy_policydb",
++		"ksu_dup_policydb",
++		"ksu_file_wrapper_init.tmp",
++		"ksu_get_dynamic_manager_sign",
++		"ksu_get_legacy_policy_generation",
++		"ksu_get_manager_signature_index_by_appid",
++		"ksu_handle_devpts",
++		"ksu_handle_dynamic_manager",
++		"ksu_handle_execve_common",
++		"ksu_handle_execveat_ksud.first_zygote",
++		"ksu_handle_execveat_ksud.init_second_stage_executed",
++		"ksu_handle_execveat_ksud.old_system_init",
++		"ksu_handle_get_managers_cmd",
++		"ksu_handle_initrc",
++		"ksu_handle_initrc.rc_hooked",
++		"ksu_handle_key_permission",
++		"ksu_handle_post_execve_common",
++		"ksu_handle_post_execveat",
++		"ksu_handle_rename",
++		"ksu_handle_selinux_inode_setxattr",
++		"ksu_handle_selinux_setprocattr",
++		"ksu_handle_setuid",
++		"ksu_handle_susfs_cmd",
++		"ksu_has_manager",
++		"ksu_hook_exit",
++		"ksu_hooks",
++		"ksu_inode_rename",
++		"ksu_is_dynamic_manager_enabled",
++		"ksu_is_manager_appid",
++		"ksu_is_manager_uid",
++		"ksu_kernel_read_compat",
++		"ksu_kernel_write_compat",
++		"ksu_last_manager_appid",
++		"ksu_late_loaded",
++		"ksu_lsm_hook_built_in_init",
++		"ksu_manager_appid_list",
++		"ksu_manager_list_write_lock",
++		"ksu_orig_setprocattr",
++		"ksu_orig_setxattr",
++		"ksu_original_symbols",
++		"ksu_original_symbols_exit",
++		"ksu_patch_text",
++		"ksu_patch_text_cb",
++		"ksu_preinit_handle_execve_common",
++		"ksu_prepare_original_symbols",
++		"ksu_publish_original_symbols",
++		"ksu_register_manager",
++		"ksu_role_is_original",
++		"ksu_run_in_init_if_possible",
++		"ksu_security_compute_av_user",
++		"ksu_security_context_to_sid",
++		"ksu_security_sid_to_context",
++		"ksu_selinux_hide_keep_backup",
++		"ksu_selinux_hide_unhook",
++		"ksu_selinux_init",
++		"ksu_selinux_status_lock",
++		"ksu_show_allow_list",
++		"ksu_start_apatch_conflict_check",
++		"ksu_stop_input_hook_runtime",
++		"ksu_stop_input_hook_runtime.input_hook_stopped",
++		"ksu_stop_ksud_execve_hook",
++		"ksu_strncpy_from_user_nofault",
++		"ksu_sulog_capture_common",
++		"ksu_sulog_capture_root_execve_manual",
++		"ksu_sulog_capture_sucompat_manual",
++		"ksu_task_work_dispatcher",
++		"ksu_umount_list_getlist",
++		"ksu_umount_list_getsize",
++		"ksu_unregister_all_manager",
++		"ksu_unregister_manager",
++		"ksu_unregister_manager_by_signature_index",
++		"ksu_user_is_original",
++		"setup_ksu_cred_selinux",
++		"setup_ksu_cred_session_keyring",
++		"susfs_alloc_unshare_ksu_vfsmnt",
 +		NULL
 +	};
 +
  	/* Symbols which vary between passes.  Passes 1 and 2 must have
  	 * identical symbol lists.  The kallsyms_* symbols below are only added
  	 * after pass 1, they would be included in pass 2 when --all-symbols is
-@@ -249,6 +825,14 @@ static int symbol_valid(struct sym_entry *s)
+@@ -249,6 +911,14 @@ static int symbol_valid(struct sym_entry *s)
  			return 0;
  	}
  
@@ -6005,7 +6091,7 @@ index 4b2711c23..4f7b45576 100644
  	/* Exclude symbols which vary between passes. */
  	for (i = 0; special_symbols[i]; i++)
  		if (strcmp(sym_name, special_symbols[i]) == 0)
-@@ -752,6 +1336,8 @@ int main(int argc, char **argv)
+@@ -752,6 +1422,8 @@ int main(int argc, char **argv)
  		for (i = 1; i < argc; i++) {
  			if(strcmp(argv[i], "--all-symbols") == 0)
  				all_symbols = 1;
