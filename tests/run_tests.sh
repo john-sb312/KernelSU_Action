@@ -514,6 +514,9 @@ test_misc_modules() {
 	assert_eq "$(ksu_field sukisu-nova 1)" "https://github.com/SukiSU-Nova/SukiSU-Nova" "sukisu-nova registry repo"
 	assert_eq "$(ksu_field sukisu-nova 6)" "builtin builtin-new" "sukisu-nova bundled susfs refs"
 	assert_eq "$(ksu_manager_url sukisu-nova)" "https://github.com/SukiSU-Nova/SukiSU-Nova/releases" "sukisu-nova manager url"
+	KSU_CUSTOM_MANAGER_URL="https://nightly.link/Baka-SU/BakaSU/workflows/build-manager/main"
+	assert_eq "$(ksu_manager_url custom)" "$KSU_CUSTOM_MANAGER_URL" "custom manager url override"
+	unset KSU_CUSTOM_MANAGER_URL
 	assert_eq "$(ksu_field rsuntk 2)" "master" "rsuntk setup ref is master"
 	ksu_resolve_hook_mode "auto" "4.19" >/dev/null
 	assert_eq "$KSU_HOOK_MODE_RESOLVED" "manual" "auto hook 4.19 -> manual"

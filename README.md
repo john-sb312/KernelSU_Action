@@ -55,7 +55,7 @@ Details:
 - **Baseband-guard:** pinned `BBG_REF=48d9fdea643bcb41d204541400e9d8656b97a54f`; uses BBG's pre-5.1 SELinux compatibility path on this 4.19 tree (including the Redmi 8 `security/selinux/Makefile` quoting fix in `bbg_apply()`). `CONFIG_BBG_BLOCK_BOOT` is left off so boot/recovery/DTBO/userdata remain allowlisted.
 - **Toolchain:** AOSP Clang `r450784e` + AOSP GCC 4.9 arm64/arm32 binutils with `LLVM=1 LLVM_IAS=1`, `LD=ld.lld`, `CLANG_TRIPLE=aarch64-linux-gnu-`. The integrated assembler avoids this tree's vdso `-no-integrated-as` failure, and using AOSP Clang avoids proton-clang's old bundled host `ld` failing on modern Ubuntu (`.relr.dyn`).
 - **Manager & after-flash:**
-  - Use a BakaSU-compatible manager: official [KernelSU](https://github.com/tiann/KernelSU/releases) or [KOWSU](https://github.com/KOWX712/KernelSU/releases) (BakaSU supports both per its [docs](https://github.com/Baka-SU/BakaSU/blob/main/docs/README.md)), or a BakaSU manager build.
+  - **BakaSU manager:** use the nightly CI APK built from BakaSU mainline code: <https://nightly.link/Baka-SU/BakaSU/workflows/build-manager/main> (set via `KSU_CUSTOM_MANAGER_URL`). The GitHub release APK is outdated for this mainline-based kernel. BakaSU also supports the official [KernelSU](https://github.com/tiann/KernelSU/releases) and [KOWSU](https://github.com/KOWX712/KernelSU/releases) managers per its [docs](https://github.com/Baka-SU/BakaSU/blob/main/docs/README.md).
   - For NoMount profiles, use the matching NoMount v2.4.0 metamodule/CLI (`nm version` reports version 24).
   - Baseband-guard has no userspace tool. Verify it from a root shell via `dmesg | grep -i baseband_guard` (boot lines plus `marked as untrusted process` after a `su` command) and a harmless protected-block test (`chmod` on `/dev/block/by-name/modem` should log `baseband_guard: deny setattr on protected partition`; never test with real partition writes). See [`maxsteeel/nomount`](https://github.com/maxsteeel/nomount) and [`vc-teahouse/Baseband-guard`](https://github.com/vc-teahouse/Baseband-guard) for upstream details.
 - **Flashing:** back up `boot` and `dtbo` first. `NEED_DTBO=false`; the AnyKernel3 zip replaces `Image.gz-dtb` in `boot` and does not touch `dtbo`, `vendor`, `system`, or `/data`. Kernel modules are not packaged.
@@ -90,6 +90,8 @@ Selected with `KSU_VARIANT`:
 | `custom` | Any fork | Uses `KSU_CUSTOM_REPO`, `KSU_CUSTOM_SETUP_REF`, `KSU_CUSTOM_DIR` (including community mirrors); the olivelite profiles use this with [Baka-SU/BakaSU](https://github.com/Baka-SU/BakaSU) |
 
 `KSU_REF` takes a branch, tag or commit SHA. **Leave it blank** to let the action pick a sensible ref for your kernel version. Refs are validated before invoking `setup.sh`, and the downloaded script's SHA-256 is logged.
+
+`KSU_CUSTOM_MANAGER_URL` overrides the manager link written to build metadata, release notes, and the Manager APK field in releases. The olivelite profiles point it at the BakaSU mainline nightly manager.
 
 ## SUSFS
 

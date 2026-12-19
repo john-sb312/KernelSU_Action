@@ -73,6 +73,12 @@ ksu_registry() {
 ksu_field() { ksu_registry "$1" | cut -d'|' -f"$2"; }
 
 ksu_manager_url() {
+	# Explicit override for forks whose release APK does not match mainline
+	# kernel code (e.g. BakaSU's manager CI build on nightly.link).
+	if [ -n "${KSU_CUSTOM_MANAGER_URL:-}" ]; then
+		printf '%s\n' "${KSU_CUSTOM_MANAGER_URL}"
+		return 0
+	fi
 	case "$1" in
 		kernelsu)      echo "https://github.com/tiann/KernelSU/releases" ;;
 		kernelsu-next) echo "https://github.com/KernelSU-Next/KernelSU-Next/releases" ;;

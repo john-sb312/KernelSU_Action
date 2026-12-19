@@ -56,6 +56,7 @@ declare -A DEFAULTS=(
 	[KSU_CUSTOM_REPO]=""
 	[KSU_CUSTOM_SETUP_REF]="main"
 	[KSU_CUSTOM_DIR]="KernelSU"
+	[KSU_CUSTOM_MANAGER_URL]=""
 
 	# Patches & Security
 	[ENABLE_SUSFS]="false"
