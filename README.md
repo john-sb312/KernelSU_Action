@@ -1,27 +1,25 @@
-**中文** | [English](README_EN.md)
-
 # KernelSU Action
 
-用 GitHub Actions（或本地 / Docker）为 Android 内核集成 KernelSU（及其各种分支）、SUSFS、Baseband-guard、LXC & Docker 容器支持与常用补丁，并产出可刷入的 AnyKernel3 包。
+A GitHub Actions (and local / Docker) workflow that integrates KernelSU (and its forks), SUSFS, NoMount, Baseband-guard, LXC & Docker container support, and common patches into an Android kernel, producing a flashable AnyKernel3 package.
 
-需要一定的内核与 Android 基础知识。
+Assumes some familiarity with Android kernels.
 
-## 警告 :warning:
+## Warning :warning:
 
-如果你不是内核作者，使用他人的劳动成果构建 KernelSU，请仅供自己使用，不要分享给别人，这是对原作者劳动成果的尊重。
+If you are not the kernel author, please keep KernelSU builds made from someone else's work to yourself rather than redistributing them. It is a matter of respecting their effort.
 
-## 支持范围
+## Supported kernels
 
-| 内核版本 | 状态 |
+| Kernel | Status |
 | --- | --- |
-| `3.18` `4.4` `4.9` `4.14` `4.19` `5.4` | Non-GKI，完整支持（`3.18`/`4.4` 同时支持 GCC `USE_GCC_COMPILER=true` 与 Clang `USE_GCC_COMPILER=false`） |
-| `5.10` `5.15` `6.1` `6.6` `6.12` `6.18` | GKI 源码树，使用 `make` 构建 |
+| `3.18` `4.4` `4.9` `4.14` `4.19` `5.4` | Non-GKI, fully supported (`3.18`/`4.4` support both GCC `USE_GCC_COMPILER=true` and Clang `USE_GCC_COMPILER=false`) |
+| `5.10` `5.15` `6.1` `6.6` `6.12` `6.18` | GKI source trees, built with `make` |
 
-> 本仓库构建的是 **源码内置（built-in）** 内核。若你只想要 GKI 的 LKM 模块（`kernelsu.ko`），请直接用上游的 DDK 方案。
+> This builds a **source-integrated (built-in)** kernel. If all you want is the GKI loadable module (`kernelsu.ko`), use upstream's DDK flow instead.
 
-### 示例配置一览（`3.18` – `6.18`）
+### Example profiles (`3.18` – `6.18`)
 
-| 内核 | 示例文件 | 默认工具链 | 默认方案 |
+| Kernel | Profile | Toolchain | Setup |
 | --- | --- | --- | --- |
 | `3.18` | [`config/nongki-3.18.env`](config/nongki-3.18.env) | GCC 4.9 / Clang `r416183b` | `rsuntk` + `path_umount` |
 | `4.4` | [`config/nongki-4.4.env`](config/nongki-4.4.env) | GCC 4.9 / Clang `r416183b` | `rsuntk` + `path_umount` |
@@ -32,159 +30,210 @@
 | `5.10` | [`config/gki-android12-5.10.env`](config/gki-android12-5.10.env) | Clang `r510928` | `kernelsu-next` + SUSFS |
 | `5.15` | [`config/gki-android13-5.15.env`](config/gki-android13-5.15.env) | Clang `r547379` | `sukisu-nova` + SUSFS + KPM |
 | `6.1` | [`config/gki-android14-6.1.env`](config/gki-android14-6.1.env) | Clang `r547379` | `sukisu-nova` + SUSFS + KPM |
-| `6.6` | [`config/gki-android15-6.6.env`](config/gki-android15-6.6.env) / [`gki-android15-6.6-lxc-docker.env`](config/gki-android15-6.6-lxc-docker.env) | Clang `r547379` | `sukisu-nova` + SUSFS + KPM（可选 BBG / LXC / Docker） |
+| `6.6` | [`config/gki-android15-6.6.env`](config/gki-android15-6.6.env) / [`gki-android15-6.6-lxc-docker.env`](config/gki-android15-6.6-lxc-docker.env) | Clang `r547379` | `sukisu-nova` + SUSFS + KPM (optional BBG / LXC / Docker) |
 | `6.12` | [`config/gki-android16-6.12.env`](config/gki-android16-6.12.env) | Clang `r584948c` | `sukisu-nova` + SUSFS + KPM |
 | `6.18` | [`config/gki-android17-6.18.env`](config/gki-android17-6.18.env) | Clang `r596125` | `sukisu-nova` + KPM |
 
-## 快速开始
+### Redmi 8A (olivelite, SDM439, Linux 4.19) profiles
 
-1. Fork 本仓库。
-2. 编辑 [`config.env`](config.env)，至少填好 `KERNEL_SOURCE`、`KERNEL_SOURCE_BRANCH`、`KERNEL_CONFIG`、`KERNEL_IMAGE_NAME`。
-3. 打开 `Actions` → `Build Kernel` → `Run workflow`。
-4. 在弹出的表单里选择 KernelSU 分支、是否启用 SUSFS、是否启用 LXC & Docker 等，然后运行。
-   - 不确定配置能否过补丁？可先把 `dry_run` 设为 `true`，几分钟内即可验证补丁应用和生效的 `.config` 而无需完整编译。
-5. 构建完成后在 Artifacts 下载 AnyKernel3 压缩包（及 `meta-*` 里的 `SHA256SUMS`、`build-manifest.json`），在 Recovery 中刷入。
+Three ready-to-run profiles target the Xiaomi Redmi 8A (`olivelite`) using
+JackA1ltman's SDM439 4.19 kernel source, BakaSU, and the SUSFS v2.4.0 4.19
+backport:
 
-表单里的下拉框默认都是 `config`，意思是"用配置文件里写的值"。只有你主动改成别的值时，它才会**覆盖** `config.env` 中的同名配置——所以日常调参不需要提交任何改动。
+| Profile | What it builds |
+| --- | --- |
+| [`config/olivelite.env`](config/olivelite.env) | BakaSU (`KSU_SUSFS` inline hook) + SUSFS v2.4.0 + inline hooks |
+| [`config/olivelite-nomount.env`](config/olivelite-nomount.env) | the above + NoMount v2.4.0 built-in (`CONFIG_NOMOUNT=y`) |
+| [`config/olivelite-nomount-bbg.env`](config/olivelite-nomount-bbg.env) | the above + Baseband-guard built-in (`CONFIG_BBG=y`) |
 
-想给多台设备各留一份配置，就把 `config.env` 复制成 `config/<设备名>.env`，运行时在 `Config file to build` 里填该路径。也可参考 [`examples/matrix-build.yml`](examples/matrix-build.yml) 并行构建多设备/多分支。
+Details:
 
-## 支持的 KernelSU 分支
+- **Kernel source:** `JackA1ltman/android_kernel_xiaomi_sdm439-4.19`, branch `ksu-next`, with a merged `vendor/xiaomi/sdm439/olivelite_defconfig` generated from `vendor/msm8937-perf_defconfig` + `vendor/xiaomi-sdm439.config`. It enables `CONFIG_MACH_XIAOMI_OLIVELITE=y`, the Mi439 drivers, and `CONFIG_THREAD_INFO_IN_TASK=y`.
+- **KernelSU:** BakaSU pinned commit `963810b7a14406599ced98b8d64107921b01a951`; `CONFIG_KSU_SUSFS=y` selects its **SUSFS Inline Hook** mode, so `KSU_HOOK_MODE=none` (no manual hooks).
+- **SUSFS:** v2.4.0 clean combined 4.19 patch (`patches/susfs-olivelite-v2.4/`) plus JackA1ltman's `susfs_inline_hook_patches.sh`; no old v1.5.5 patch from `susfs4ksu` is downloaded.
+- **NoMount:** v2.4.0 kernel source vendored in `patches/nomount-v2.4/` (pin commit `950d2ca6193d26fcd460e39397c31758e04d06ae`), applied via `NOMOUNT_PATCH` after SUSFS. On 4.19 it is built-in; the prebuilt NoMount GKI LKMs are only for 5.10+.
+- **Baseband-guard:** pinned `BBG_REF=48d9fdea643bcb41d204541400e9d8656b97a54f`; uses BBG's pre-5.1 SELinux compatibility path on this 4.19 tree (including the Redmi 8 `security/selinux/Makefile` quoting fix in `bbg_apply()`). `CONFIG_BBG_BLOCK_BOOT` is left off so boot/recovery/DTBO/userdata remain allowlisted.
+- **Toolchain:** AOSP Clang `r450784e` + AOSP GCC 4.9 arm64/arm32 binutils with `LLVM=1 LLVM_IAS=1`, `LD=ld.lld`, `CLANG_TRIPLE=aarch64-linux-gnu-`. The integrated assembler avoids this tree's vdso `-no-integrated-as` failure, and using AOSP Clang avoids proton-clang's old bundled host `ld` failing on modern Ubuntu (`.relr.dyn`).
+- **Manager & after-flash:**
+  - Use a BakaSU-compatible manager: official [KernelSU](https://github.com/tiann/KernelSU/releases) or [KOWSU](https://github.com/KOWX712/KernelSU/releases) (BakaSU supports both per its [docs](https://github.com/Baka-SU/BakaSU/blob/main/docs/README.md)), or a BakaSU manager build.
+  - For NoMount profiles, use the matching NoMount v2.4.0 metamodule/CLI (`nm version` reports version 24).
+  - Baseband-guard has no userspace tool. Verify it from a root shell via `dmesg | grep -i baseband_guard` (boot lines plus `marked as untrusted process` after a `su` command) and a harmless protected-block test (`chmod` on `/dev/block/by-name/modem` should log `baseband_guard: deny setattr on protected partition`; never test with real partition writes). See [`maxsteeel/nomount`](https://github.com/maxsteeel/nomount) and [`vc-teahouse/Baseband-guard`](https://github.com/vc-teahouse/Baseband-guard) for upstream details.
+- **Flashing:** back up `boot` and `dtbo` first. `NEED_DTBO=false`; the AnyKernel3 zip replaces `Image.gz-dtb` in `boot` and does not touch `dtbo`, `vendor`, `system`, or `/data`. Kernel modules are not packaged.
+- **Validation status:** compile-verified on GitHub Actions (latest full release build succeeded); hardware flashing/root/BBG behavior is not automatically tested in CI.
 
-用 `KSU_VARIANT` 选择：
+## Quick start
 
-| 取值 | 项目 | 说明 |
+1. Fork this repository.
+2. Edit [`config.env`](config.env) — at minimum `KERNEL_SOURCE`, `KERNEL_SOURCE_BRANCH`, `KERNEL_CONFIG` and `KERNEL_IMAGE_NAME`. For a specific device, copy `config.env` to `config/<device>.env` and pass that path as `Config file to build` (for example `config/olivelite-nomount-bbg.env`).
+3. Go to `Actions` → `Build Kernel` → `Run workflow`.
+4. Pick your KernelSU variant, SUSFS, LXC & Docker, and other options, then run.
+   - Want to test patches and `.config` without a 40-minute compile? Set `dry_run` to `true`.
+   - **Releases are published by default** (`publish_release` defaults to `true`). The workflow creates a GitHub Release containing the AnyKernel3 zip, kernel image, `SHA256SUMS`, `build-manifest.json`, and `defconfig.diff`. Set `publish_release` to `false` if you only want the build's workflow artifacts.
+5. Flash the AnyKernel3 zip from a custom recovery (after backing up `boot`/`dtbo`). If you set `publish_release=false`, download the AnyKernel3 artifact from the workflow run instead.
+
+The dropdowns all default to `config`, meaning "use whatever the config file says". They **override** the matching key in `config.env` only when you actively change them.
+
+See [`examples/matrix-build.yml`](examples/matrix-build.yml) for parallel multi-device / multi-variant builds.
+
+## Supported KernelSU variants
+
+Selected with `KSU_VARIANT`:
+
+| Value | Project | Notes |
 | --- | --- | --- |
-| `none` | — | 不集成 root，纯编译内核（可单独搭配 `ENABLE_LXC` / `ENABLE_DOCKER` 等特性） |
-| `kernelsu` | [tiann/KernelSU](https://github.com/tiann/KernelSU) | 官方原版。**v1.0 起不再支持 Non-GKI**，旧内核会自动锁定到 `v0.9.5` |
-| `kernelsu-next` | [KernelSU-Next](https://github.com/KernelSU-Next/KernelSU-Next) | 分支为 `dev`（默认）/ `stable` / `legacy`；旧内核请用 `legacy` |
-| `sukisu-nova` | [SukiSU-Nova](https://github.com/SukiSU-Nova/SukiSU-Nova) | 原 SukiSU-Ultra。`main` 为 v4 模块化树（支持 KPM）；`builtin` / `builtin-new` 为源码内置树且自带 SUSFS（旧名 `sukisu-ultra` 仍自动兼容） |
-| `resukisu` | [ReSukiSU](https://github.com/ReSukiSU/ReSukiSU) | SukiSU-Nova 的再分支，主打旧内核/Non-GKI 兼容与多管理器支持 |
-| `rsuntk` | [rsuntk/KernelSU](https://github.com/rsuntk/KernelSU) | 即 RKSU |
-| `custom` | 自定义仓库 | 通过 `KSU_CUSTOM_REPO`、`KSU_CUSTOM_SETUP_REF`、`KSU_CUSTOM_DIR` 接入任意 fork 或社区镜像 |
+| `none` | — | No root solution, plain kernel build (can still use `ENABLE_LXC` / `ENABLE_DOCKER`, etc.) |
+| `kernelsu` | [tiann/KernelSU](https://github.com/tiann/KernelSU) | The original. **Dropped non-GKI support at v1.0**, so older kernels are pinned to `v0.9.5` automatically |
+| `kernelsu-next` | [KernelSU-Next](https://github.com/KernelSU-Next/KernelSU-Next) | Branches are `dev` (default), `stable`, `legacy`. Use `legacy` for older kernels |
+| `sukisu-nova` | [SukiSU-Nova](https://github.com/SukiSU-Nova/SukiSU-Nova) | Formerly SukiSU-Ultra. `main` is the modular v4 tree (supports KPM); `builtin` and `builtin-new` are source-integrated trees that ship SUSFS (`sukisu-ultra` still works as an alias) |
+| `resukisu` | [ReSukiSU](https://github.com/ReSukiSU/ReSukiSU) | A re-fork of SukiSU-Nova aimed at legacy/non-GKI kernels, with multi-manager support |
+| `rsuntk` | [rsuntk/KernelSU](https://github.com/rsuntk/KernelSU) | Also known as RKSU |
+| `custom` | Any fork | Uses `KSU_CUSTOM_REPO`, `KSU_CUSTOM_SETUP_REF`, `KSU_CUSTOM_DIR` (including community mirrors); the olivelite profiles use this with [Baka-SU/BakaSU](https://github.com/Baka-SU/BakaSU) |
 
-`KSU_REF` 填分支名、tag 或 commit SHA。**留空**则按你的内核版本自动挑一个合适的引用。脚本会在调用上游 `setup.sh` 之前校验引用存在性，并记录脚本 SHA-256。
+`KSU_REF` takes a branch, tag or commit SHA. **Leave it blank** to let the action pick a sensible ref for your kernel version. Refs are validated before invoking `setup.sh`, and the downloaded script's SHA-256 is logged.
 
 ## SUSFS
 
-`ENABLE_SUSFS=true` 即可。补丁来自 [susfs4ksu](https://gitlab.com/simonpunk/susfs4ksu)，分支按内核版本自动选择：
+Set `ENABLE_SUSFS=true`. By default, patches come from [susfs4ksu](https://gitlab.com/simonpunk/susfs4ksu); the branch is chosen from your kernel version (`SUSFS_BRANCH=auto`) or can be overridden manually. `SUSFS_DISABLE_LOG=true` disables kernel logging.
 
-| 内核 | SUSFS 分支 |
+Bundled-patch controls for trees that need a newer or rebased patch:
+
+- `SUSFS_BUNDLED_PATCH=true` — skip cloning `susfs4ksu` and copying its `fs/*.c` / `include/linux/*.h`; use the in-repo `SUSFS_KERNEL_PATCH`, which carries both the SUSFS sources and kernel hooks (used by the olivelite v2.4.0 profile).
+- `SUSFS_KERNEL_PATCH` — path (relative to repo root or absolute) to a bundled kernel patch; overrides the upstream `50_add_susfs_in_*.patch`.
+- `SUSFS_INLINE_HOOK_SCRIPT` — optional shell script run in the kernel tree after the SUSFS kernel patch (used for the v2.4.0 inline hooks).
+- `SUSFS_BRANCH` — branch override for the non-bundled path; a bundled profile records branch `bundled` in build metadata.
+
+Boolean/tristate `KSU_SUSFS*` Kconfig options are discovered dynamically from the patched tree (string/int/hex options are skipped automatically).
+
+> **Known rough edge (default upstream path):** susfs4ksu's non-GKI branches have not been updated since early 2025 and still target KernelSU's old flat source layout. For pre-5.10 trees needing SUSFS, `KSU_VARIANT=sukisu-nova` with `KSU_REF=builtin` is the cleanest default choice; the olivelite profiles instead use the bundled SUSFS v2.4.0 4.19 backport with BakaSU.
+
+## LXC & Docker support (independently selectable)
+
+`ENABLE_LXC` and `ENABLE_DOCKER` are **two independent switches** — enable either one on its own, or both together (matching the `lxc` and `docker` workflow inputs):
+
+- **Shared container baseline** (applied when either is enabled):
+  - Disables `CONFIG_ANDROID_PARANOID_NETWORK`;
+  - Enables Namespaces (`UTS/IPC/USER/PID/NET`), core Cgroups (`CPUACCT/DEVICE/FREEZER/SCHED/PIDS/CPUSETS/MEMCG/BLK_CGROUP`), SysV IPC, POSIX Mqueue, Seccomp, and base Bridge/Veth/NAT networking;
+  - Intentionally leaves `CONFIG_RT_GROUP_SCHED` untouched so Android `schedtune` scheduling remains intact;
+  - Applies the `cgroup.c` compatibility patch (`ENABLE_CONTAINER_CGROUP_PATCH=true`): patches `cgroup_add_file()` to create subsystem-prefixed symlinks via `kernfs_create_link()` when mounted with `CGRP_ROOT_NOPREFIX`.
+- **LXC-specific (`ENABLE_LXC=true`)**: `CONFIG_UNIX98_PTYS`, `CONFIG_CHECKPOINT_RESTORE`, `CONFIG_FUSE_FS`, `CONFIG_NET_CLS_CGROUP`, `CONFIG_CGROUP_NET_PRIO`/`CLASSID`.
+- **Docker-specific (`ENABLE_DOCKER=true`)**: `CONFIG_OVERLAY_FS` (`REDIRECT_DIR`/`INDEX`), `CONFIG_BLK_DEV_DM`, `CONFIG_DM_THIN_PROVISIONING`, `CONFIG_BRIDGE_NETFILTER`, `CONFIG_IPVLAN`, `CONFIG_VXLAN`, IPVS / Netfilter (`ADDRTYPE`, `CONNTRACK`, `MASQUERADE`, `NF_TABLES`), `CONFIG_CGROUP_BPF`.
+- **Effective `.config` assertion**: verifies right after `make defconfig` that the required symbols for whichever option(s) you enabled survived dependency resolution.
+- See [`config/gki-android15-6.6-lxc-docker.env`](config/gki-android15-6.6-lxc-docker.env) for a sample profile.
+
+## Security & extra patches
+
+| Option | Effect |
 | --- | --- |
-| 4.9 / 4.14 / 4.19 / 5.4 | `kernel-<版本>` |
-| 5.10 | `gki-android12-5.10` |
-| 5.15 | `gki-android13-5.15` |
-| 6.1 | `gki-android14-6.1` |
-| 6.6 | `gki-android15-6.6` |
-| 6.12 | `gki-android16-6.12` |
+| `ENABLE_BBG` | Integrates [Baseband-guard](https://github.com/vc-teahouse/Baseband-guard) LSM (`CONFIG_BBG=y`), pinned by `BBG_REF`. On 4.19/pre-5.1 trees without `DEFINE_LSM`, applies BBG's SELinux compatibility patches and a `security/selinux/Makefile` quoting fix; on newer trees registers `baseband_guard` in `CONFIG_LSM` defaults. `CONFIG_BBG_BLOCK_BOOT` is left off by default. |
+| `NOMOUNT_PATCH` | Applies a vendored NoMount kernel patch after SUSFS (e.g. `patches/nomount-v2.4/0001-add-nomount-v2.4.0.patch` for olivelite); pair with `EXTRA_DEFCONFIG=CONFIG_NOMOUNT=y`. Adds `fs/nomount/` and wires `fs/Makefile` + `fs/Kconfig`; no userspace kernel hooks are needed. |
+| `ENABLE_PATH_UMOUNT` | Backports `path_umount()` (plus `fs/internal.h` prototype) for kernels older than 5.9 |
+| `ENABLE_HIDE_STUFF` | Extra removal of KernelSU traces |
+| `ENABLE_KPM` | SukiSU-Nova's Kernel Patch Module support (`sukisu-nova` + `arm64` only) |
+| `KSU_HOOK_MODE` | `auto` (kprobes on 5.10+, manual below) / `kprobes` / `manual` / `tracepoint` / `syscall` / `none` |
+| `ENABLE_BBR` / `ENABLE_ZRAM_OPTIMIZE` | Enable TCP BBR congestion control / LZ4 ZRAM presets |
+| `CUSTOM_PATCH_DIR` / `CUSTOM_PATCH_URLS` | Apply local (`pre/` and root/`post/`) or remote `.patch` files cleanly |
 
-自动映射不对时用 `SUSFS_BRANCH` 手动指定。可用 `SUSFS_DISABLE_LOG=true` 关闭内核日志输出。脚本会自动扫描打入的 Kconfig 中所有布尔/三态 `KSU_SUSFS*` 选项（自动跳过字符串/整型配置，防止误写 `=y`）。
+## Caching, LTO, Dry-Run & Diagnostics
 
-> **已知坑**：susfs4ksu 的 Non-GKI 分支自 2025 年初就没再更新，仍然针对 KernelSU 的旧扁平目录结构。旧内核需要 SUSFS 推荐 `KSU_VARIANT=sukisu-nova` + `KSU_REF=builtin`。
+- **Toolchain & ccache**: `ENABLE_TOOLCHAIN_CACHE=true` caches downloaded Clang/GCC toolchains via `actions/cache`; `ENABLE_CCACHE=true` persists ccache in a consistent `CCACHE_DIR` and prints `ccache -s` stats.
+- **Granular LTO**: `LTO_MODE` accepts `default`, `thin`, `full`, or `none` (backward-compatible with `DISABLE_LTO=true`).
+- **Effective `.config` assertions**: catches dropped `CONFIG_KSU`, `CONFIG_KSU_SUSFS`, `CONFIG_KPM`, `CONFIG_BBG`, `CONFIG_NOMOUNT`, and LXC/Docker options right after `make defconfig`.
+- **Dry-run preflight**: `DRY_RUN=true` runs config, clone, KSU, patches, `make defconfig`, and `.config` verification without compiling.
+- **Failure diagnostics**: failed CI runs automatically upload `diagnostics-*` (`defconfig.diff`, `effective.config`, and any `*.rej` reject files).
 
-## LXC 与 Docker 容器支持（独立可选）
+## Toolchains
 
-`ENABLE_LXC` 与 `ENABLE_DOCKER` 是**两个完全独立的开关**，可以单独开启其中一个，也可以同时开启（对应表单中的 `lxc` 和 `docker`）：
-
-- **共有基础能力**（开启任一项即启用）：
-  - 关闭 `CONFIG_ANDROID_PARANOID_NETWORK`（解除容器网络/socket 权限限制）；
-  - 开启 Namespaces（`UTS/IPC/USER/PID/NET`）、基础 Cgroups（`CPUACCT/DEVICE/FREEZER/SCHED/PIDS/CPUSETS/MEMCG/BLK_CGROUP`）、SysV IPC、POSIX Mqueue、Seccomp、Bridge/Veth/NAT 基础网络；
-  - 刻意不强制改动 `CONFIG_RT_GROUP_SCHED`，避免破坏 Android `schedtune` 调度；
-  - 默认自动修补 `cgroup.c`（`ENABLE_CONTAINER_CGROUP_PATCH=true`）：为 `cgroup_add_file()` 注入 `CGRP_ROOT_NOPREFIX` + `kernfs_create_link()` 兼容逻辑，解决 Android 内核下 cgroup 子系统无前缀导致的挂载报错。
-- **仅 `ENABLE_LXC=true` 追加**：`CONFIG_UNIX98_PTYS`、`CONFIG_CHECKPOINT_RESTORE`、`CONFIG_FUSE_FS`、`CONFIG_NET_CLS_CGROUP`、`CONFIG_CGROUP_NET_PRIO`/`CLASSID` 等。
-- **仅 `ENABLE_DOCKER=true` 追加**：`CONFIG_OVERLAY_FS`（含 `REDIRECT_DIR`/`INDEX`）、`CONFIG_BLK_DEV_DM`、`CONFIG_DM_THIN_PROVISIONING`、`CONFIG_BRIDGE_NETFILTER`、`CONFIG_IPVLAN`、`CONFIG_VXLAN`、IPVS / Netfilter `ADDRTYPE`/`CONNTRACK`/`MASQUERADE`/`NF_TABLES`、`CONFIG_CGROUP_BPF` 等。
-- **独立 `.config` 断言**：`make defconfig` 后按所选模式分别校验必需项是否真正在 `out/.config` 生效。
-- 参考示例配置：[`config/gki-android15-6.6-lxc-docker.env`](config/gki-android15-6.6-lxc-docker.env)。
-
-## 安全增强与其它补丁
-
-| 选项 | 作用 |
-| --- | --- |
-| `ENABLE_BBG` | 集成 [Baseband-guard](https://github.com/vc-teahouse/Baseband-guard) LSM（`CONFIG_BBG=y` 并自动注册到 `CONFIG_LSM`），拦截对基带/关键分区的未授权写入 |
-| `ENABLE_PATH_UMOUNT` | 为 5.9 以下内核从上游回移 `path_umount()`（含 `fs/internal.h` 原型声明） |
-| `ENABLE_HIDE_STUFF` | 额外清除内核中的 KernelSU 痕迹 |
-| `ENABLE_KPM` | SukiSU-Nova 的 Kernel Patch Module 支持，编译后对 Image 执行 `patch_linux`。仅 `sukisu-nova` + `arm64` |
-| `KSU_HOOK_MODE` | hook 方式：`auto`（5.10+ 用 kprobes，更旧的用 manual）/ `kprobes` / `manual` / `tracepoint` / `syscall` / `none` |
-| `ENABLE_BBR` / `ENABLE_ZRAM_OPTIMIZE` | 一键开启 TCP BBR 拥塞控制 / LZ4 ZRAM 优化 |
-| `CUSTOM_PATCH_DIR` / `CUSTOM_PATCH_URLS` | 自定义补丁队列：支持 `pre/`（KernelSU/SUSFS 前）与根目录/`post/`（之后）按序打入本地或远程 `.patch` |
-
-## 编译、缓存与预检
-
-- **工具链缓存 & `ccache`**：开启 `ENABLE_TOOLCHAIN_CACHE=true`（默认）和 `ENABLE_CCACHE=true`（默认）后，GitHub Actions 会分别缓存 Clang/GCC 工具链与统一路径的 `ccache`，并打印命中率统计。
-- **细粒度 LTO**：`LTO_MODE` 支持 `default` / `thin` / `full` / `none`（兼容旧的 `DISABLE_LTO=true`）。
-- **`.config` 生效断言**：在全量编译前校验 `CONFIG_KSU`、`CONFIG_KSU_SUSFS`、`CONFIG_KPM`、`CONFIG_BBG`、LXC/Docker 等关键开关已在 `out/.config` 中生效。
-- **Dry-Run 预检**：设置 `DRY_RUN=true` 仅执行配置解析 → 拉源码 → 打补丁 → `make defconfig` → `.config` 断言，不进入编译。
-- **失败诊断包**：CI 失败时自动上传 `diagnostics-*` artifact（含 `defconfig.diff`、`effective.config` 与所有 `*.rej` 冲突文件）。
-
-## 工具链
-
-已验证可用的 AOSP Clang 组合（2026-07）：
+Verified working AOSP Clang pairs (2026-07):
 
 | `CLANG_BRANCH` | `CLANG_VERSION` |
 | --- | --- |
-| `main-kernel` | `r596125`（最新） |
+| `main-kernel` | `r596125` (newest) |
 | `main-kernel-2026` | `r584948c` |
 | `main-kernel-2025` | `r547379` |
 | `main-kernel-build-2024` | `r510928` |
 | `master-kernel-build-2022` | `r450784e` |
 | `master-kernel-build-2021` | `r416183b` |
 
-`3.18`–`4.4` 支持 GCC 或 Clang `r416183b`，`4.9`–`4.19` 建议用 `r450784e`，`5.10+` 用 `r547379` 或更新。第三方 Clang（`USE_CUSTOM_CLANG=true`）即使压缩包多了一层顶层目录也能自动探测 `*/bin/clang`。
+Use `r416183b` (Clang) or GCC for `3.18`–`4.4`, `r450784e` for `4.9`–`4.19`, and `r547379` or newer for `5.10+`. Custom toolchains (`USE_CUSTOM_CLANG=true`) automatically detect nested `*/bin/clang` directories inside archives.
 
-## 打包与消息通知
+For the olivelite 4.19 profiles, keep `USE_LLVM=true` (adds `LLVM=1 LLVM_IAS=1`) with AOSP Clang `r450784e` + AOSP GCC 4.9 binutils; this uses Clang's integrated assembler and avoids both the tree's `-no-integrated-as` vdso failure and old host-linker incompatibilities.
 
-- **AnyKernel3（`AK3_MODE=auto|gki|legacy`）**：自动清除上游示例脚本，按内核版本（5.10+ 用 `split_boot/flash_boot`，旧内核用 `dump_boot/write_boot`）生成干净的 `anykernel.sh`，正确设置 `IS_SLOT_DEVICE=auto`。
-- **`boot.img` 重打包（`BOOT_IMG_BACKEND=auto|mkbootimg|magiskboot`）**：支持直链或本地文件；支持 AOSP `mkbootimg`（安全解析含空格的 `--cmdline`）与 `magiskboot`。
-- **Release 与校验**：产物附带 `SHA256SUMS`、`build-manifest.json`、`defconfig.diff` 与对应管理器下载链接。
-- **Telegram / Discord 推送**：在仓库 Secrets 中配置 `TG_BOT_TOKEN` + `TG_CHAT_ID`（可选 `TG_THREAD_ID`）或 `DISCORD_WEBHOOK_URL` 后，构建成功会自动推送摘要（Telegram 50 MiB 以内直接附带 AnyKernel3 zip）。
+## Packaging & Notifications
 
-## 本地与 Docker 运行
+- **Releases published by default**: `publish_release` (workflow input and `workflow_call` input) defaults to `true`. A successful non-dry-run build creates a GitHub Release tagged `<device>-<ksu-slug>-<timestamp>` with the AnyKernel3 zip, kernel image, `SHA256SUMS`, `build-manifest.json`, and `defconfig.diff`. Workflow artifacts remain available on the run as the transfer step for the release job; set `publish_release=false` to skip the release job.
+- **AnyKernel3 (`AK3_MODE=auto|gki|legacy`)**: removes upstream sample scripts and generates a clean `anykernel.sh` with `IS_SLOT_DEVICE=auto` and `split_boot/flash_boot` (GKI 5.10+) or `dump_boot/write_boot` (legacy).
+- **`boot.img` repacking (`BOOT_IMG_BACKEND=auto|mkbootimg|magiskboot`)**: accepts URLs or local files; uses `shlex.split` for `mkbootimg` (preserving spaces inside `--cmdline`) or `magiskboot`.
+- **Provenance**: `SHA256SUMS`, `build-manifest.json`, `defconfig.diff`, and the variant's Manager link are included in the release/artifacts.
+- **Telegram / Discord**: configure repository secrets `TG_BOT_TOKEN` + `TG_CHAT_ID` (optional `TG_THREAD_ID`) or `DISCORD_WEBHOOK_URL` to receive build notifications (Telegram attaches the AnyKernel3 zip automatically when <= 50 MiB).
+
+## Local & Docker builds
 
 ```bash
-# 本地运行（Linux / WSL，macOS 需 bash 4+ 仅可用于 dry-run / 脚本调试）
+# Run locally (Linux / WSL)
 bash scripts/run-local.sh config.env
 bash scripts/run-local.sh config/gki-android15-6.6-lxc-docker.env --dry-run
 
-# 使用 Docker 在本地复现与 CI 完全一致的 Ubuntu 24.04 编译环境
+# Or build in the exact Ubuntu 24.04 environment via Docker
 docker build -t kernelsu-action .
-docker run --rm -v "$PWD:/work" kernelsu-action config/gki-android15-6.6.env
+docker run --rm -v "$PWD:/work" kernelsu-action config/olivelite-nomount-bbg.env
 ```
 
-## 仓库结构
+## Layout
 
 ```
 .github/workflows/
-  build-kernel.yml   构建入口（workflow_dispatch + workflow_call）
-  ci.yml             shellcheck / actionlint / 单元测试 / 配置校验 / 上游链接巡检
+  build-kernel.yml   build entry point (workflow_dispatch + workflow_call), Release publishing
+  ci.yml             shellcheck / actionlint / unit tests / config validation / upstream link check
 examples/
-  matrix-build.yml   多设备/多分支并行矩阵构建示例
+  matrix-build.yml   parallel multi-device / multi-variant matrix example
 scripts/
-  lib.sh             日志、重试、跨平台 sed、git SHA 克隆、Kconfig 读写等公共函数
-  config.sh          配置解析、输入覆盖、校验
+  lib.sh             logging, retry, portable sed, git SHA clone, Kconfig helpers
+  config.sh          config resolution, input overrides, validation
   toolchain.sh       clang / gcc / mkbootimg / magiskboot
-  source.sh          拉取内核源码
-  kernelsu.sh        KernelSU 分支注册表（含 custom）与安装
-  patches.sh         SUSFS / path_umount / hide_stuff / hooks / BBG / LXC&Docker / 自定义补丁 / KPM
-  build.sh           defconfig 注入、.config 生效断言与编译
+  source.sh          kernel source checkout
+  kernelsu.sh        variant registry (including custom) and installation
+  patches.sh         SUSFS (bundled + inline hooks) / NoMount / path_umount / hide_stuff / hooks / BBG / LXC&Docker / custom patches / KPM
+  build.sh           defconfig injection, .config verification, compilation
   package.sh         AnyKernel3 / boot.img / build-manifest.json / SHA256SUMS
-  notify.sh          Telegram / Discord 构建通知
-  run-local.sh       本地 / Docker 一键串联执行入口
+  notify.sh          Telegram / Discord notifications
+  run-local.sh       local & Docker single-command runner
 patches/
-  legacy_ksu_hooks.sh  旧版 sed hook 脚本（manual 模式的兜底）
+  legacy_ksu_hooks.sh          sed-based hook script (fallback for manual mode)
+  olivelite/pre/               merged olivelite defconfig patch
+  olivelite/hooks/             JackA1ltman's SUSFS v2.4.0 inline hook script
+  susfs-olivelite-v2.4/        merged clean SUSFS v2.4.0 + Redmi 8 fixed patch
+  nomount-v2.4/                vendored NoMount v2.4.0 kernel source + wiring patch
 tests/
-  run_tests.sh       自动化单元测试套件
-Dockerfile           Ubuntu 24.04 本地编译镜像
+  run_tests.sh       automated unit test suite
+Dockerfile           Ubuntu 24.04 local build image
 ```
 
-## 感谢
+## Credits
+
+This repository builds on and pulls patches/sources from the following projects. Huge thanks to their authors and maintainers:
+
+### Device kernel and patch sources used by the olivelite profiles
+
+- [JackA1ltman/NonGKI_Kernel_Build_2nd](https://github.com/JackA1ltman/NonGKI_Kernel_Build_2nd) — Redmi 8/8A 4.19 builder workflow, the SUSFS v2.4.0 `susfs_patch_to_4.19.patch`, the `susfs_inline_hook_patches.sh` inline hook script (copyright simonpunk / backslashxx, shell authoring JackA1ltman), and the Redmi 8 BBG `security/selinux/Makefile` compatibility workaround.
+- [JackA1ltman/NonGKI_Kernel_Patches](https://github.com/JackA1ltman/NonGKI_Kernel_Patches) (`mi_kernel`) — `redmi_8_419/susfs_fixed.patch`, merged into the clean olivelite SUSFS v2.4.0 patch.
+- [JackA1ltman/android_kernel_xiaomi_sdm439-4.19](https://github.com/JackA1ltman/android_kernel_xiaomi_sdm439-4.19) — branch `ksu-next`, the SDM439 Linux 4.19 kernel source used by the olivelite profiles.
+- [simonpunk/susfs4ksu](https://gitlab.com/simonpunk/susfs4ksu) — SUSFS original project and kernel hooks; `backslashxx` for inline hook contributions credited in the hook script. The olivelite v2.4.0 patch is a community 4.19 backport derived from this line of work.
+- [maxsteeel/nomount](https://github.com/maxsteeel/nomount) — NoMount v2.4.0 kernel source (`kernel/src/*`, GPL-2.0) vendored in `patches/nomount-v2.4/`.
+- [vc-teahouse/Baseband-guard](https://github.com/vc-teahouse/Baseband-guard) — Baseband-guard LSM, `setup.sh`, `sepatch.txt`, and kernel sources fetched at build time (GPL-2.0).
+- [Baka-SU/BakaSU](https://github.com/Baka-SU/BakaSU) — BakaSU KernelSU fork (`custom` kernel tree) used by the olivelite profiles; supports official KernelSU/KOWSU managers and SUSFS Inline Hook mode.
+
+### Upstream tools, forks, and patch collections
 
 - [AnyKernel3](https://github.com/osm0sis/AnyKernel3)
-- [AOSP](https://android.googlesource.com)
+- [AOSP](https://android.googlesource.com) (AOSP Clang and GCC prebuilts)
 - [KernelSU](https://github.com/tiann/KernelSU)
 - [KernelSU-Next](https://github.com/KernelSU-Next/KernelSU-Next)
 - [SukiSU-Nova](https://github.com/SukiSU-Nova/SukiSU-Nova)
 - [ReSukiSU](https://github.com/ReSukiSU/ReSukiSU)
+- [rsuntk/KernelSU](https://github.com/rsuntk/KernelSU)
 - [susfs4ksu](https://gitlab.com/simonpunk/susfs4ksu)
 - [Baseband-guard](https://github.com/vc-teahouse/Baseband-guard)
 - [SukiSU_patch](https://github.com/SukiSU-Nova/SukiSU_patch)
 - [xiaoxindada](https://github.com/xiaoxindada)
+
+License note: vendored/derived patches and sources retain their upstream licenses and copyright notices (NoMount kernel files and Baseband-guard are GPL-2.0; SUSFS-derived work follows its upstream license; KernelSU/KernelSU forks are GPL-2.0; AnyKernel3 is GPL-2.0).
