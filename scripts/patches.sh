@@ -499,18 +499,43 @@ bbg_apply() {
 		die "unexpected Baseband-guard layout: setup.sh missing in ${bbg_dir}"
 	fi
 
+	# Pre-5.1 kernels lack DEFINE_LSM, so BBG's setup.sh appends its SELinux
+	# compatibility block (sepatch.txt) and patches objsec.h. The appended
+	# Makefile probe uses a single-quoted '#define DEFINE_LSM(lsm)' inside
+	# $(shell ...), which make can treat as a comment (a known Redmi 8/4.19
+	# issue JackA1ltman works around with this quote/escape rewrite).
+	local lsm_hooks="${KERNEL_DIR}/include/linux/lsm_hooks.h"
+	local selinux_makefile="${KERNEL_DIR}/security/selinux/Makefile"
+	if [ -f "$lsm_hooks" ] && ! grep -q '#define DEFINE_LSM(lsm)' "$lsm_hooks" &&
+	   [ -f "$selinux_makefile" ] && grep -q "'#define DEFINE_LSM(lsm)'" "$selinux_makefile"; then
+		python3 - "$selinux_makefile" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+text = path.read_text()
+text = text.replace("'#define DEFINE_LSM(lsm)'", r'"\#define DEFINE_LSM(lsm)"')
+path.write_text(text)
+PY
+		ok "fixed pre-5.1 security/selinux/Makefile DEFINE_LSM probe quoting"
+	fi
+
 	local sec_kconfig="${KERNEL_DIR}/security/Kconfig"
-	if [ -f "$sec_kconfig" ] && ! grep -q 'baseband_guard' "$sec_kconfig"; then
-		sed_i -E '/^[[:space:]]*config[[:space:]]+LSM$/,/^help$/{
-			/^[[:space:]]*default[[:space:]]+/ {
-				/baseband_guard/! s/selinux/selinux,baseband_guard/
-			}
-		}' "$sec_kconfig"
+	if [ -f "$sec_kconfig" ] && grep -qE '^[[:space:]]*config[[:space:]]+LSM$' "$sec_kconfig"; then
+		if ! grep -q 'baseband_guard' "$sec_kconfig"; then
+			sed_i -E '/^[[:space:]]*config[[:space:]]+LSM$/,/^help$/{
+				/^[[:space:]]*default[[:space:]]+/ {
+					/baseband_guard/! s/selinux/selinux,baseband_guard/
+				}
+			}' "$sec_kconfig"
+		fi
 		if grep -q 'baseband_guard' "$sec_kconfig"; then
 			ok "registered baseband_guard in security/Kconfig CONFIG_LSM defaults"
 		else
 			warn "could not auto-register baseband_guard in security/Kconfig; set CONFIG_LSM manually if needed"
 		fi
+	else
+		info "security/Kconfig has no CONFIG_LSM list; using pre-5.1 SELinux LSM registration"
 	fi
 
 	export_env BBG_STATUS "applied"
